@@ -34,6 +34,7 @@ import {
   isSupportBlurBg,
 } from './util';
 import HttpClient from './httpClient';
+import { estimateFund } from './fundEstimator';
 import * as Enums from '../renderer/utils/enums';
 
 let mb: Menubar;
@@ -268,6 +269,20 @@ function main() {
     });
   });
   ipcMain.handle('request', async (event, { url, config }) => {
+    // ===== FF-ESTIMATE PATCH START =====
+    // fundgz 实时估值接口已被监管关停，此处拦截并用自建估值引擎兜底
+    if (url && url.startsWith('https://fundgz.1234567.com.cn/js/')) {
+      try {
+        const mm = url.match(/\/js\/(\w+)\.js/);
+        if (mm) {
+          const est = await estimateFund(mm[1], fakeUA);
+          if (est) return { body: est, headers: {} };
+        }
+      } catch (e) {
+        console.error('[ff-estimate] error:', e);
+      }
+    }
+    // ===== FF-ESTIMATE PATCH END =====
     const httpClient = new HttpClient();
     // 系统代理需要实时检测代理地址
     if (proxyMode === 'system') {
